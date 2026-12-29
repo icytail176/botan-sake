@@ -1,0 +1,17 @@
+---
+interface Props { name: string }
+const { name } = Astro.props;
+// Keep compounds together where they fit. Preserve the original text and spaces.
+const parts = name.split(/(\s+)/u);
+---
+{parts.map(part => part.includes('・') ? <span class="name-phrase">{part}</span> : part)}
+
+<style>
+  .name-phrase {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    font-feature-settings: "palt";
+  }
+</style>

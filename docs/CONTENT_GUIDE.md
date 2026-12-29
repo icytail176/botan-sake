@@ -116,6 +116,7 @@ URL: https://example.com/product
 ### 日常人工维护速查
 
 - 改名称、商品链接、商品备注：修改 `data/manual.json` 中对应 `products.ID` 的 `name`、`url`、`notes`；基础文字资料也可直接编辑卷内 info.txt，已有人工覆盖字段仍优先。
+- 同一商品的多项规格共用一条说明时，在各自的 `specifications` 字段里保留完全相同的 `note`。详情表格会为这些字段标上「※」，在表下显示一次说明。单独的备注仍跟在对应数值下方，来源按字段保留。
 - 确认新记录：在 `appearances.ID` 合并写入 `"status": "confirmed"`。保留该条已有的 `productId`、`source` 和有意义的 `notes`。
 - 清除旧登场备注：仅在确实过时时把该条 `notes` 设为 `null`；不要顺带清除其他记录的备注。
 - 如需内部考据，可继续维护 `appearances.ID.source` 的话数/页码；详情页不显示此字段，只显示卷数。登场层面的有效备注放在 `appearances.ID.notes`。
@@ -152,9 +153,11 @@ URL: https://example.com/product
 
 ## 图片处理与恢复
 
-商品缩略图使用 Sharp，处理流程为 EXIF 方向纠正、透明背景合成纯白、等比 contain 缩放到 800×800、白色填充、WebP 输出。没有裁切、拉伸、去背景或删除标签的处理。原图已有的非白背景或图中文字会完整保留。首页图片容器也为纯白正方形、`object-fit: contain`。
+导入时使用 Sharp 纠正 EXIF 方向，将透明背景合成纯白，等比缩放、填充至 800×800，生成 WebP 缩略图。默认保留原图中的背景和文字。首页图片容器为纯白正方形，使用 `object-fit: contain`。
 
-作品图片保持原始比例，原图副本不重新编码。弹窗可看完整图、纵向滚动、切换原寸；支持关闭按钮、Esc、点击遮罩；打开后聚焦关闭按钮，Tab/Shift+Tab 在弹窗内循环，关闭后恢复到触发图片的链接。禁用 JavaScript 时链接仍可打开原图。
+需要单独处理商品背景时，把与原图同尺寸的无损白底副本放在 `src/assets/product-photos/<原图 SHA-256>.webp`，文件名取自 `images[].hash`。目前只有 Cava 和「百年の孤独」使用此方式。详情和放大窗口使用该副本，首页及分享预览使用 Astro 生成的缩略图。更换原图后，哈希改变，页面自动回到新原图及其默认缩略图。白底副本需随源码保存，重新导入不会生成或覆盖它们。
+
+作品图片保持原始比例，原图副本不重新编码。弹窗默认显示全图，点击图片或工具栏按钮切换原寸。商品图放大时居中，漫画从顶部开始，可用 Tab 进入滚动区域。支持关闭按钮、Esc 和点击遮罩。关闭后焦点回到触发链接，禁用 JavaScript 时链接仍可打开大图。
 
 派生图片文件名采用完整 SHA-256，同内容只生成一份。可以删除 `public/images/`、`data/imported.json`、`data/catalog.json`，然后 `npm run import` 完整恢复。请勿删除原始卷目录、`data/manual.json`。导入脚本不会清理历史派生图片，以避免误删；如需去除旧输出，可手动删除 **仅 `public/images/`** 后重新导入。
 

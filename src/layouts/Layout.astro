@@ -16,7 +16,7 @@ const canonical = new URL(canonicalPath ?? Astro.url.pathname, Astro.site);
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} /><link rel="icon" type="image/svg+xml" href={withBase('favicon.svg')} />
     <meta property="og:title" content={title} /><meta property="og:description" content={description} /><meta property="og:type" content="website" /><meta property="og:locale" content="ja_JP" /><meta property="og:url" content={canonical} />
-    {image && <meta property="og:image" content={new URL(withBase(image), Astro.site)} />}
+    {image && <meta property="og:image" content={new URL(image, Astro.site)} />}
   </head>
   <body>
     <a class="skip-link" href="#main">本文へ移動</a>

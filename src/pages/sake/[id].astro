@@ -1,41 +1,93 @@
 ---
+import ProductName from '../../components/ProductName.astro';
 import Layout from '../../layouts/Layout.astro';
+import Citations from '../../components/Citations.astro';
 import Lightbox from '../../components/Lightbox.astro';
 import { products, appearancesFor, specificationsFor, withBase, statusLabel, type Product } from '../../lib/catalog';
-export function getStaticPaths() { return products.map(product => ({ params: { id: product.id }, props: { product } })); }
-interface Props { product: Product }
-const { product } = Astro.props;
+import { photoURL, thumbnailURL } from '../../lib/product-photo';
+export function getStaticPaths() { return products.map((product, index) => ({ params: { id: product.id }, props: { product, index } })); }
+interface Props { product: Product; index: number }
+const { product, index } = Astro.props;
 const appearances = appearancesFor(product.id);
 const pending = appearances.filter(a => a.status !== 'confirmed');
 const mainImage = product.images[0];
+const preview = product.thumbnail ? await thumbnailURL(product.thumbnail) : undefined;
 const specifications = specificationsFor(product);
-const sourceNumber = (id: string) => product.specificationSources.findIndex(source=>source.id===id)+1;
+// Only identical notes within this product share a footnote. Each row keeps its own sources.
+const counts = new Map<string, number>();
+for (const [, { note }] of specifications) {
+  if (note) counts.set(note, (counts.get(note) ?? 0) + 1);
+}
+const repeated = [...counts].filter(([, count]) => count > 1).map(([note]) => note);
+const sharedNotes = new Map(repeated.map((note, i) => [note, {
+  id: `spec-note-${i + 1}`,
+  mark: repeated.length === 1 ? '※' : `※${i + 1}`,
+}]));
+const sources = new Map(product.specificationSources.map((source, i) => [source.id, i + 1]));
+const fullPhoto = mainImage && photoURL(mainImage);
+const responsive = preview && mainImage && mainImage.width === mainImage.height && mainImage.width > 800;
 const volumes = [...new Set(appearances.map(a=>a.volume))];
-const index = products.findIndex(p=>p.id===product.id), previous = products[index-1], next = products[index+1];
+const previous = products[index - 1], next = products[index + 1];
 ---
-<Layout title={product.name} image={product.thumbnail?.path}>
+<Layout title={product.name} image={preview}>
   <div class="detail wrap">
-    <nav class="breadcrumb" aria-label="パンくずリスト"><a href={withBase('#catalog')}>酒図鑑</a><span aria-hidden="true">/</span><span>お酒の手帖</span></nav>
-    <header class="detail-heading">
-      <p class="eyebrow">SAKE NOTE</p>
-      {product.category && <span class="detail-category">{product.category}</span>}
-      <h1 id="product-title">{product.name}</h1>
-    </header>
+    <nav class="breadcrumb" aria-label="パンくずリスト"><a href={withBase('#catalog')}><span aria-hidden="true">←</span> 酒図鑑にもどる</a></nav>
     <section class:list={['product-detail', { 'no-specifications': specifications.length===0 }]} aria-labelledby="product-title">
+      <header class="detail-heading">
+        <p class="eyebrow">SAKE NOTE{product.category && <span class="detail-category">{product.category}</span>}</p>
+        <h1 id="product-title"><ProductName name={product.name} /></h1>
+      </header>
       <div class="detail-photo">
-        <div class="product-square">{mainImage ? <a href={withBase(mainImage.path)} data-lightbox data-caption={`${product.name} — 商品画像`} aria-label={`${product.name}の商品画像を拡大`}><img src={withBase(mainImage.path)} alt={product.name} width={mainImage.width} height={mainImage.height} fetchpriority="high" /><span class="photo-enlarge">画像を拡大 <span aria-hidden="true">↗</span></span></a> : <span class="image-missing">商品画像は準備中です</span>}</div>
-        {product.images.length>1 && <div class="extra-products">{product.images.slice(1).map(image=><a href={withBase(image.path)} data-lightbox data-caption={`${product.name} — 商品画像`} aria-label="追加の商品画像を拡大"><img src={withBase(image.path)} alt={`${product.name}の追加画像`} width={image.width} height={image.height} /></a>)}</div>}
-        <p class="photo-note">管理者が収集した商品画像です。</p>
+        <div class="product-square">
+          {mainImage ? (
+            <a href={fullPhoto} data-lightbox data-caption={`${product.name} — 商品画像`} aria-label={`${product.name}の商品画像を拡大`}>
+              <img
+                src={fullPhoto}
+                srcset={responsive ? `${preview} 800w, ${fullPhoto} ${mainImage.width}w` : undefined}
+                sizes={responsive ? '(max-width: 700px) min(100vw, 440px), min(50vw, 556px)' : undefined}
+                alt={product.name} width={mainImage.width} height={mainImage.height} fetchpriority="high"
+              />
+              <span class="photo-enlarge">画像を拡大 <span aria-hidden="true">↗</span></span>
+            </a>
+          ) : <span class="image-missing">商品画像は準備中です</span>}
+        </div>
+        {product.images.length > 1 && <div class="extra-products">
+          {product.images.slice(1).map(image => (
+            <a href={photoURL(image)} data-lightbox data-caption={`${product.name} — 商品画像`} aria-label="追加の商品画像を拡大">
+              <img src={photoURL(image)} alt={`${product.name}の追加画像`} width={image.width} height={image.height} />
+            </a>
+          ))}
+        </div>}
       </div>
       <div class="detail-copy">
         {specifications.length > 0 && <section class="product-specifications" aria-labelledby="specifications-title">
           <h2 id="specifications-title">基本情報</h2>
-          <table class="specification-table"><caption class="sr-only">{product.name}の商品仕様</caption><tbody>
-            {specifications.map(([key,spec])=><tr data-specification={key}>
-              <th scope="row">{spec.label}</th>
-              <td><span class="specification-value">{spec.value}</span><span class="specification-citations">{spec.sourceIds.map(id=><a href={`#reference-${sourceNumber(id)}`} aria-label={`${spec.label}の資料 ${sourceNumber(id)}`}>[{sourceNumber(id)}]</a>)}</span>{spec.note && <small class="specification-note">{spec.note}</small>}</td>
-            </tr>)}
-          </tbody></table>
+          <table class="specification-table">
+            <caption class="sr-only">{product.name}の商品仕様</caption>
+            <colgroup><col /><col /></colgroup>
+            <tbody>
+              {specifications.map(([key, spec]) => {
+                const shared = spec.note ? sharedNotes.get(spec.note) : undefined;
+                const value = spec.value.includes('／')
+                  ? spec.value.split(/(?<=／)/).map(part => <span>{part}</span>)
+                  : spec.value;
+                return (
+                  <tr data-specification={key}>
+                    <th scope="row" data-note-mark={shared?.mark}>{spec.label}</th>
+                    <td aria-describedby={shared?.id}>
+                      <span class="specification-entry">
+                        <span class="specification-value">{value}</span><Citations label={spec.label} ids={spec.sourceIds} sources={sources} />
+                      </span>
+                      {spec.note && !shared && <small class="specification-note">{spec.note}</small>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {[...sharedNotes].map(([text, { id, mark }]) => (
+            <p id={id} class="specification-note" data-note-mark={mark}>{text}</p>
+          ))}
         </section>}
 
         {pending.length>0 && <p class="product-notes">作品との照合：{[...new Set(pending.map(a=>statusLabel(a.status)))].join(' / ')}</p>}
@@ -44,14 +96,14 @@ const index = products.findIndex(p=>p.id===product.id), previous = products[inde
       </div>
     </section>
     {product.description && <section class="product-reading" data-module="description" aria-labelledby="description-title">
-      <h2 id="description-title">このお酒について</h2><p data-sourced-text>{product.description.text}<span class="specification-citations">{product.description.sourceIds.map(id=><a href={`#reference-${sourceNumber(id)}`} aria-label={`商品紹介の資料 ${sourceNumber(id)}`}>[{sourceNumber(id)}]</a>)}</span></p>
+      <h2 id="description-title">このお酒について</h2><p data-sourced-text>{product.description.text}<Citations label="商品紹介" ids={product.description.sourceIds} sources={sources} /></p>
       {product.description.note && <small class="reading-note">{product.description.note}</small>}
     </section>}
     {product.tastingNotes.length>0 && <section class="product-reading" data-module="tastingNotes" aria-labelledby="taste-title">
-      <h2 id="taste-title">香りと味わい</h2>{product.tastingNotes.map(note=><div class="reading-entry"><p class="reading-attribution">{note.attribution}</p><p data-sourced-text>{note.text}<span class="specification-citations">{note.sourceIds.map(id=><a href={`#reference-${sourceNumber(id)}`} aria-label={`風味の資料 ${sourceNumber(id)}`}>[{sourceNumber(id)}]</a>)}</span></p>{note.note && <small class="reading-note">{note.note}</small>}</div>)}
+      <h2 id="taste-title">香りと味わい</h2>{product.tastingNotes.map(note=><div class="reading-entry"><p class="reading-attribution">{note.attribution}</p><p data-sourced-text>{note.text}<Citations label="風味" ids={note.sourceIds} sources={sources} /></p>{note.note && <small class="reading-note">{note.note}</small>}</div>)}
     </section>}
     {product.background.length>0 && <section class="product-reading" data-module="background" aria-labelledby="background-title">
-      <h2 id="background-title">お酒の背景</h2>{product.background.map(note=><div class="reading-entry"><p class="reading-attribution">{note.scope==='brand' ? '蔵元・ブランドの歩み' : '銘柄の由来・歩み'}</p><p data-sourced-text>{note.text}<span class="specification-citations">{note.sourceIds.map(id=><a href={`#reference-${sourceNumber(id)}`} aria-label={`背景の資料 ${sourceNumber(id)}`}>[{sourceNumber(id)}]</a>)}</span></p>{note.note && <small class="reading-note">{note.note}</small>}</div>)}
+      <h2 id="background-title">お酒の背景</h2>{product.background.map(note=><div class="reading-entry"><p class="reading-attribution">{note.scope==='brand' ? '蔵元・ブランドの歩み' : '銘柄の由来・歩み'}</p><p data-sourced-text>{note.text}<Citations label="背景" ids={note.sourceIds} sources={sources} /></p>{note.note && <small class="reading-note">{note.note}</small>}</div>)}
     </section>}
     <p class="appearance-volumes"><span>登場巻：</span>{volumes.map(v=>`第${v}巻`).join('、')}</p>
     <section class="appearances" aria-labelledby="appearance-title">
@@ -75,6 +127,14 @@ const index = products.findIndex(p=>p.id===product.id), previous = products[inde
       </li>)}</ol>}
       <p class="detail-disclaimer">資料で確認できた商品情報を掲載しています。製造時期・仕込・販売地域によって仕様が異なる場合があります。</p>
     </section>}
-    <nav class="detail-pagination" aria-label="図鑑の前後のページ"><div>{previous && <a href={withBase(`sake/${previous.id}/`)}><small>← 前のお酒</small><span>{previous.name}</span></a>}</div><a href={withBase('#catalog')} class="back-to-catalog">図鑑にもどる <span aria-hidden="true">↗</span></a><div>{next && <a href={withBase(`sake/${next.id}/`)}><small>次のお酒 →</small><span>{next.name}</span></a>}</div></nav>
+    <nav class="detail-pagination" aria-label="図鑑の前後のページ">
+      <div>{previous && <a href={withBase(`sake/${previous.id}/`)}>
+        <small>← 前のお酒</small><span><ProductName name={previous.name} /></span>
+      </a>}</div>
+      <a href={withBase('#catalog')} class="back-to-catalog">図鑑にもどる <span aria-hidden="true">↗</span></a>
+      <div>{next && <a href={withBase(`sake/${next.id}/`)}>
+        <small>次のお酒 →</small><span><ProductName name={next.name} /></span>
+      </a>}</div>
+    </nav>
   </div><Lightbox />
 </Layout>
