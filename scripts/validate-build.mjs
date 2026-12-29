@@ -32,21 +32,38 @@ async function walk(dir){const entries=await readdir(dir,{withFileTypes:true});r
 const pages=(await walk('dist')).filter(f=>f.endsWith('.html'));
 for(const file of pages){
   const html=await readFile(file,'utf8');
-  assert(html.includes('lang="ja"'),`Missing Japanese locale ${file}`);
+  const zh = file.startsWith('dist/zh/');
+  assert(html.includes(`<html lang="${zh ? 'zh-Hans' : 'ja'}"`),`Wrong language ${file}`);
   assert(!/icytail176\.github\.io\/image-host|wsrv\.nl/.test(html),`Old image host reference ${file}`);
   assert(/<title>[^<]+<\/title>/.test(html),`Missing title ${file}`);
   const pathname=file.endsWith('404.html')?`${base}404.html`:`${base}${path.relative('dist',path.dirname(file))}/`.replace(/\/+/g,'/');
   const canonical=html.match(/<link\b[^>]*rel="canonical"[^>]*href="([^"]+)"/);
   assert.equal(canonical?.[1],new URL(pathname,site).href,`Incorrect canonical ${file}`);
-  if(file.endsWith('404.html'))assert(html.includes('name="robots" content="noindex"'),'404 must be noindex');
-  const product=catalog.products.find(p=>file===`dist/sake/${p.id}/index.html`);
+  if(file.endsWith('404.html') || file==='dist/zh/404/index.html') {
+    assert(html.includes('name="robots" content="noindex"'),'404 must be noindex');
+  } else {
+    const suffix = pathname.slice(base.length + (zh ? 3 : 0));
+    for(const [language,prefix] of [['ja',''], ['zh-Hans','zh/'], ['x-default','']]) {
+      const alternate = new URL(base + prefix + suffix, site);
+      assert(html.includes(`rel="alternate" hreflang="${language}" href="${alternate}"`),`Wrong alternate ${language} ${file}`);
+    }
+  }
+  const product=catalog.products.find(p=>file===`dist/${zh ? 'zh/' : ''}sake/${p.id}/index.html`);
   if(product && catalog.appearances.filter(a=>a.productId===product.id).every(a=>a.status==='confirmed'))assert(!/照合未確認|識別未確定|銘柄は要確認|確認済み|不确定|同定が未確定/.test(html),`Stale state UI ${file}`);
+  if (zh) assert(!html.replaceAll('ぼたんの酒手帖','').includes('手帖'), `Chinese UI copy ${file}`);
   if(product){
     if(product.url)assert(html.includes(`href="${product.url.replace(/&/g,'&amp;')}"`),`Wrong product reference ${file}`);
     assert(!/rogergoulart\.ne\.jp/.test(html),`Obsolete product URL ${file}`);
     const text=html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1].replace(/<[^>]+>/g,' ') ?? '';
-    assert(!/\bv\d{2}-\d{3}\b|\b00[1-9]\b|\b010\b|資料番号|話数|ページは未登録|第\d+話|出典/.test(text),`Hidden detail metadata leaked ${file}`);
-    assert(html.includes('登場巻：'),`Volume missing ${file}`);
+    assert(!/\bv\d{2}-\d{3}\b|\b00[1-9]\b|\b010\b|資料番号|話数|ページは未登録|\bChap\d+|页码|出典/.test(text),`Hidden detail metadata leaked ${file}`);
+    assert(html.includes(zh ? '出自：' : '登場巻：'),`Volume missing ${file}`);
+    const chapters = catalog.appearances.filter(a=>a.productId===product.id)
+      .flatMap(a=>a.chapters.map(n=>({volume:a.volume,n})));
+    assert.deepEqual(text.match(/第\d+[話话]/g) ?? [], chapters.map(({n})=>`第${n}${zh?'话':'話'}`), `Chapter mismatch ${file}`);
+    for (const {volume,n} of chapters) {
+      const href = `${base}${zh?'zh/':''}?volume=${volume}&chapter=${n}#catalog`;
+      assert(html.replaceAll('&amp;', '&').includes(`href="${href}"`), `Missing chapter link ${file}`);
+    }
     const proseModules={description:product.description?[product.description]:[],tastingNotes:product.tastingNotes,background:product.background};
     for(const [field,entries]of Object.entries(proseModules))assert.equal(html.includes(`data-module="${field}"`),entries.length>0,`Empty or missing prose module ${field}/${file}`);
     assert.equal((html.match(/data-sourced-text/g)??[]).length,Object.values(proseModules).flat().length,`Prose count ${file}`);
@@ -67,14 +84,16 @@ for(const file of pages){
     if(match[0].startsWith('src='))imageCount++;
   }
 }
-for(const p of catalog.products)await stat(`dist/sake/${p.id}/index.html`);
-await stat('dist/about/index.html');await stat('dist/sitemap.xml');
+const routes = ['', 'about/', ...catalog.products.map(p=>`sake/${p.id}/`)];
+const localized = [...routes, ...routes.map(route=>`zh/${route}`)];
+for(const route of [...localized, 'zh/404/']) await stat(`dist/${route}index.html`);
+await stat('dist/404.html');
 const sitemap=await readFile('dist/sitemap.xml','utf8');
 const locations=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
-assert.deepEqual(locations,['','about/',...catalog.products.map(p=>`sake/${p.id}/`)].map(p=>new URL(`${base}${p}`,site).href),'Incorrect sitemap URLs');
+assert.deepEqual(locations,localized.map(p=>new URL(`${base}${p}`,site).href),'Incorrect sitemap URLs');
 for(const file of (await walk('dist')).filter(f=>/\.(html|css|js|xml)$/.test(f)))assert(!/icytail176\.github\.io\/image-host|wsrv\.nl|imagedelivery\.net|cloudflare-ipfs\.com/.test(await readFile(file,'utf8')),`Old image host dependency ${file}`);
 const originals=JSON.parse(await readFile('reports/original-checksums.json','utf8'));
 for(const [file,hash] of Object.entries(originals)){const bytes=await readFile(path.join(root,file));assert.equal(createHash('sha256').update(bytes).digest('hex'),hash,`Original changed: ${file}`);}
 assert.equal(failures.length,0,failures.join('\n'));
-const result={pages:pages.length,products:catalog.products.length,appearances:catalog.appearances.length,confirmed:catalog.appearances.filter(a=>a.status==='confirmed').length,checkedLinks,imageReferences:imageCount,checkedAssetCopies,canonicalPages:pages.length,sitemapURLs:locations.length,unchangedOriginals:Object.keys(originals).length,specificationRows:catalog.products.reduce((n,p)=>n+Object.values(p.specifications).filter(Boolean).length,0),productsWithSpecifications:catalog.products.filter(p=>Object.values(p.specifications).some(Boolean)).length,descriptions:catalog.products.filter(p=>p.description).length,tastingNotes:catalog.products.reduce((n,p)=>n+p.tastingNotes.length,0),backgrounds:catalog.products.reduce((n,p)=>n+p.background.length,0),hiddenDetailMetadata:true,base,failures};
+const result={pages:pages.length,chapters:[...new Set(catalog.appearances.flatMap(a=>a.chapters))].sort((a,b)=>a-b),products:catalog.products.length,appearances:catalog.appearances.length,confirmed:catalog.appearances.filter(a=>a.status==='confirmed').length,checkedLinks,imageReferences:imageCount,checkedAssetCopies,canonicalPages:pages.length,sitemapURLs:locations.length,unchangedOriginals:Object.keys(originals).length,specificationRows:catalog.products.reduce((n,p)=>n+Object.values(p.specifications).filter(Boolean).length,0),productsWithSpecifications:catalog.products.filter(p=>Object.values(p.specifications).some(Boolean)).length,descriptions:catalog.products.filter(p=>p.description).length,tastingNotes:catalog.products.reduce((n,p)=>n+p.tastingNotes.length,0),backgrounds:catalog.products.reduce((n,p)=>n+p.background.length,0),hiddenDetailMetadata:true,base,failures};
 await writeFile('reports/build-validation.json',JSON.stringify(result,null,2)+'\n');console.log('Build validation:',result);

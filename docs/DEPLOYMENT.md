@@ -34,7 +34,7 @@ Astro 的遥测在项目命令中关闭，避免向项目之外写配置。所�
 
 `npm run test` 包含数据、发布回归、日常维护和商品图片检查。两张白底副本会检查尺寸、四周纯白区域和酒标像素是否与原图一致。覆盖纯文本 / BBCode / Markdown、序号识别、手工字段验证、两卷重复商品关联、多张截图、人工数据保护、去重、派生恢复、白边、原图完整性、冲突/缺失报告，以及清理幂等性。发布回归测试在临时目录复制真实第1卷资料，连续导入并验证10个confirmed持久、历史剪辑不覆盖文本、新卷仍为unreviewed。规格检查来源引用、日期、空值和安全URL；维护测试模拟链接修改、已有真实精米歩合补充及下一卷素材关联，并检查文档链接。不会在正式资料中创建示例商品。
 
-`npm run build` 额外检查数据引用、唯一 ID、800×800 缩略图、每个详情路由、所有内部 href/src、锚点、base 路径、所有页面 canonical、12 条 sitemap URL、旧图床引用、日文页面、全部图片编号关联、public/dist 原图副本和初始 21 个原始文件的 SHA-256；同时检查详情无可见内部编号/话数/页码、卷数存在、规格行数及来源锚点、无规格时不生成基本信息区域；结果为 `reports/build-validation.json`。
+`npm run build` 额外检查数据引用、唯一 ID、800×800 缩略图、每个详情路由、所有内部 href/src、锚点、base 路径、所有页面 canonical、双语 sitemap URL（当前 24 条）、旧图床引用、日文和简体中文页面的语言标记与互链、全部图片编号关联、public/dist 原图副本和初始 21 个原始文件的 SHA-256；同时检查详情隐藏内部编号和页码、登场卷和公开话数与数据一致、话数跳转正确、规格行数及来源锚点、无规格时不生成基本信息区域；结果为 `reports/build-validation.json`。
 
 浏览器测试可在本机已安装 Google Chrome 的情况下执行：
 
@@ -45,7 +45,7 @@ npm run preview
 npm run test:browser
 ```
 
-测试使用独立临时浏览器配置，覆盖 320 / 375 / 390 / 768 / 1440px，在深色偏好环境中验证网站保持正确的浅色对比度、2/3/4 列布局、方形白底图、无横向溢出、图片加载、日文搜索、分类与卷筛选、有结果及无结果时的筛选重置、浏览器返回恢复筛选、所有详情路由、图片源对应、白底缩略图边缘、分享图、商品图原寸居中和键盘切换、详情隐藏内部编号、卷数显示、长酒名的词组换行、每条规格标签/值/来源锚点、共享备注与各规格的对应关系、无空参数行、手机表格无横向溢出、前后导航、截图弹窗的遮罩/Esc/关闭按钮、键盘打开与焦点循环。本地截图输出在 `reports/screenshots/local/`，结果在 `reports/browser-validation.json`（明确标记 local）；`npm run test:online` 访问真实 Pages，输出独立的 `reports/online-validation.json` 和 `reports/screenshots/online/`。两者不能相互代替。测试还检查商品链接、canonical、sitemap、关于页反馈入口和真实缺失路由的 404。这是本机 Chrome 测试，未代表 Safari、Firefox 或真实 iOS/Android 全部通过。
+测试使用独立临时浏览器配置，覆盖 320 / 375 / 390 / 768 / 1440px，在深色偏好环境中验证网站保持正确的浅色对比度、2/3/4 列布局、方形白底图、无横向溢出、图片加载、原文酒名搜索、酒类和漫画卷数及话数筛选、中日语言切换、话数直达链接和刷新恢复、有结果及无结果时的筛选重置、浏览器返回恢复筛选、所有详情路由、图片源对应、白底缩略图边缘、分享图、商品图原寸居中和键盘切换、详情隐藏内部编号、卷数和话数显示、长酒名的词组换行、每条规格标签/值/来源锚点、共享备注与各规格的对应关系、无空参数行、手机表格无横向溢出、前后导航、截图弹窗的遮罩/Esc/关闭按钮、键盘打开与焦点循环。本地截图输出在 `reports/screenshots/local/`，结果在 `reports/browser-validation.json`（明确标记 local）；`npm run test:online` 访问真实 Pages，输出独立的 `reports/online-validation.json` 和 `reports/screenshots/online/`。两者不能相互代替。测试还检查商品链接、canonical、sitemap、关于页反馈入口和真实缺失路由的 404。这是本机 Chrome 测试，未代表 Safari、Firefox 或真实 iOS/Android 全部通过。
 
 
 ## GitHub Pages 发布

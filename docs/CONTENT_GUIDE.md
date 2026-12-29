@@ -6,7 +6,7 @@
 
 原始素材在第1巻/products和scenes，名称与商品链接在第1巻/info.txt，人工覆盖在data/manual.json。原始macOS textClipping备份保留根目录，任何导入命令都不会读取它覆盖维护用文本。
 
-现有10款、10次登场均confirmed，10张商品原图与10张作品截图。第4款维护目标已按用户授权对齐Dragee NV商品，分类ワイン；不独立证明漫画图片的全部批次细节。确认状态只表示作品内銘柄照合，不表示版权已确认。详情只显示卷数，内部ID、话数/页码保留在数据层。
+现有10款、10次登场均confirmed，10张商品原图与10张作品截图。第4款维护目标已按用户授权对齐Dragee NV商品，分类ワイン；不独立证明漫画图片的全部批次细节。确认状态只表示作品内銘柄照合，不表示版权已确认。详情显示卷数和明确标注的漫画话数。内部 ID、考据备注中的页码不会自动公开。
 
 ## 目录与数据职责
 
@@ -69,6 +69,7 @@ scenes/001-03.webp
 ```text
 001. 你已经确认的日文酒名
 URL: https://example.com/product
+Chap2
 分類: 日本酒
 出典: 第○話 p.○（仅填写可靠资料）
 識別: 未確認
@@ -77,7 +78,11 @@ URL: https://example.com/product
 002. 第二款真实酒名
 ```
 
-当前第 1 卷使用同样的「三位编号＋名称、URL」格式；分类、出典和备注只在有可靠资料时填写。不必把确认状态重复写入 info.txt，推荐统一由 `data/manual.json` 管理。
+第一卷沿用你填写的 `Chap2` 格式。每条记录的 URL 下方可另写一行 `Chap6` 表示第 6 话。同一记录对应多话时可分行写，也可以写 `Chap3,6`。只接受正整数，自动排序去重。缺少话数就省略这一行，图片编号和内部出典不会当成话数。
+
+话数跟随登场记录，跨卷复用同一款酒时仍分别填写。筛选按同一条登场记录匹配卷和话，不会把不同卷的话数串起来。首页点击数字可选中或取消，详情页点击话数可查看同卷同话的酒款。分享链接示例为 `/botan-sake/zh/?volume=1&chapter=6#catalog`。
+
+分类、出典和备注只在有可靠资料时填写。不必把确认状态重复写入 info.txt，推荐统一由 `data/manual.json` 管理。
 
 上述是格式说明，不是新建的真实酒款数据。不要将示例 URL 或虚构资料直接加入实际卷目录。
 
@@ -119,7 +124,7 @@ URL: https://example.com/product
 - 同一商品的多项规格共用一条说明时，在各自的 `specifications` 字段里保留完全相同的 `note`。详情表格会为这些字段标上「※」，在表下显示一次说明。单独的备注仍跟在对应数值下方，来源按字段保留。
 - 确认新记录：在 `appearances.ID` 合并写入 `"status": "confirmed"`。保留该条已有的 `productId`、`source` 和有意义的 `notes`。
 - 清除旧登场备注：仅在确实过时时把该条 `notes` 设为 `null`；不要顺带清除其他记录的备注。
-- 如需内部考据，可继续维护 `appearances.ID.source` 的话数/页码；详情页不显示此字段，只显示卷数。登场层面的有效备注放在 `appearances.ID.notes`。
+- 如需内部考据，可继续维护 `appearances.ID.source` 的话数/页码；详情页只公开卷数及显式填写的 `Chap` 话数。登场层面的有效备注放在 `appearances.ID.notes`。
 - 人工确认只作用于写明的 ID；下一卷的同编号不会继承 confirmed。
 - 维护后执行 `npm run verify`，检查报告，再 `npm run dev` 本地预览。浏览器验收另开终端运行 `npm run test:browser`，需先启动构建预览。
 
@@ -169,3 +174,12 @@ URL: https://example.com/product
 `v01-004`等永久ID不随名称或排序改变；商品ID和登场ID可以不同。新增卷的同编号不会继承confirmed，明确确认后才修改appearances状态。跨卷关联必须由人工证据指定productId，不能凭名称相似合并。
 
 原图/剪辑完整性基准为[original-checksums.json](../reports/original-checksums.json)。第五轮基准[round5-before.json](../reports/round5-before.json)、[NV维护基准](../reports/round5-nv-baseline.json)、[NV修订前快照](../reports/round5-nv-before.json)有测试依赖，保留原位。新增酒款不会要求重写历史基准；有意更正原10款时，先记录新证据和用户授权，再审查相关基准，不关闭测试或静默重写。
+
+## 简体中文资料
+
+日文保留原路径，中文版在 `/botan-sake/zh/`。右上角的链接切换到对应页面，并保留当前搜索、筛选和页内位置。酒名按原文搜索，两种语言共用同一套酒款、登场记录、图片和参考链接。
+
+- 照常维护每卷的 `info.txt` 和 `data/manual.json`。中文译文放在 [data/zh-CN.json](../data/zh-CN.json)，导入不会改写它。
+- 按永久商品 ID 添加 `products` 条目。翻译 `description`、`tastingNotes` 和 `background`，条目顺序与日文一致。保留风味归属、版本限定和原有缺项。按来源 ID 翻译 `versionNotes`，不复制网址或日期。
+- 规格标签、文字值和备注分别查 `labels`、`values`、`notes`，以日文原文为键。数字、厂商名等可直接沿用。日文变化后同步校对译文和来源顺序，运行 `npm run verify`。
+- 新酒款还没有译文时，中文详情页会提示并展示日文资料。素材和酒款原名无需另建中文副本。

@@ -63,15 +63,16 @@ test('a manual specification correction survives changed automatic text and mult
  const root=await mkdtemp(path.join(tmpdir(),'botan-specification-'));
  try {
   await mkdir(path.join(root,'data'));
-  for(const volume of [1,2]) {await mkdir(path.join(root,`第${volume}巻`));await writeFile(path.join(root,`第${volume}巻/info.txt`),'001. 自動の商品名\n出典: 第9話 p.20\n');}
+  for(const volume of [1,2]) {await mkdir(path.join(root,`第${volume}巻`));await writeFile(path.join(root,`第${volume}巻/info.txt`),`001. 自動の商品名\nChap${volume}\n出典: 第9話 p.20\n`);}
   const manual={products:{'v01-001':{specifications:{abv:{label:'度数',value:'16%',sourceIds:['official']},acidity:null},specificationSources:[{id:'official',title:'公式仕様',url:'https://example.com/product',checkedAt:'2026-10-11'}]}},appearances:{'v02-001':{productId:'v01-001'}}};
   const file=path.join(root,'data/manual.json');await writeFile(file,JSON.stringify(manual));await importArchive(root);
   manual.products['v01-001'].specifications.abv.value='15%';await writeFile(file,JSON.stringify(manual));
-  await writeFile(path.join(root,'第1巻/info.txt'),'001. 自動資料の修正\n出典: 第10話 p.21\n');await importArchive(root);await importArchive(root);
+  await writeFile(path.join(root,'第1巻/info.txt'),'001. 自動資料の修正\nChap3\nChap6\n出典: 第10話 p.21\n');await importArchive(root);await importArchive(root);
   const catalog=JSON.parse(await readFile(path.join(root,'data/catalog.json'),'utf8'));
   assert.equal(catalog.products.length,1);assert.equal(catalog.appearances.length,2);
   assert.deepEqual(catalog.products[0].specifications,manual.products['v01-001'].specifications);
   assert.deepEqual(catalog.products[0].specificationSources,manual.products['v01-001'].specificationSources);
+  assert.deepEqual(catalog.appearances.map(a=>a.chapters),[[3,6],[2]]);
   assert.equal(catalog.appearances[0].source,'第10話 p.21');assert.equal(catalog.appearances[1].source,'第9話 p.20');
   assert.equal(await readFile(file,'utf8'),JSON.stringify(manual));
  }finally{await rm(root,{recursive:true,force:true});}

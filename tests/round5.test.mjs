@@ -18,6 +18,10 @@ test('sourced prose rejects missing citations, empty text and unattributed senso
  ])assert.throws(()=>parse(p));
 });
 
+// Public chapters were added after the Round 5 snapshots. Retain every historical field.
+const firstVolumeChapters = [2, 3, 3, 4, 6, 6, 6, 6, 7, 8];
+const withChapters = old => ({ ...old, chapters: [firstVolumeChapters[old.number - 1]] });
+
 test('Round 5 retains original 39 values, names, URLs, associations and conflicting values',async()=>{
  const baseline=JSON.parse(await readFile('reports/round5-before.json','utf8'));
  const approved=JSON.parse(await readFile('reports/round5-nv-baseline.json','utf8'));
@@ -25,7 +29,7 @@ test('Round 5 retains original 39 values, names, URLs, associations and conflict
  const catalog=JSON.parse(await readFile('data/catalog.json','utf8'));
  assert(catalog.products.length>=10);
  for(const old of baseline.catalog.appearances){
-  assert.deepEqual(catalog.appearances.find(a=>a.id===old.id),old);
+  assert.deepEqual(catalog.appearances.find(a=>a.id===old.id),withChapters(old));
   assert.deepEqual(manual.appearances[old.id],baseline.manual.appearances[old.id]);
  }
  let count=0;
@@ -49,7 +53,7 @@ test('authorized NV revision preserves all other nine Round 5 products and every
  const before=JSON.parse(await readFile('reports/round5-nv-before.json','utf8'));
  const catalog=JSON.parse(await readFile('data/catalog.json','utf8'));
  const manual=JSON.parse(await readFile('data/manual.json','utf8'));
- assert.deepEqual(catalog.appearances,before.catalog.appearances);
+ assert.deepEqual(catalog.appearances,before.catalog.appearances.map(withChapters));
  assert.deepEqual(manual.appearances,before.manual.appearances);
  for(const old of before.catalog.products.filter(p=>p.id!=='v01-004')){
   assert.deepEqual(catalog.products.find(p=>p.id===old.id),old);

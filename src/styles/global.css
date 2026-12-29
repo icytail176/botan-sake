@@ -13,6 +13,13 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
+:root:lang(zh) {
+  --serif: 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', SimSun, serif;
+  --sans: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+}
+:root:lang(zh) :is(.brand, .sake-card h3, #product-title, .detail-pagination span[lang='ja']) {
+  font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', serif;
+}
 * {
   box-sizing: border-box;
 }
@@ -149,6 +156,7 @@ nav {
   gap: 30px;
 }
 .site-header nav {
+  margin-left: auto;
   font-size: 12px;
   letter-spacing: 0.05em;
 }
@@ -170,6 +178,29 @@ nav {
   height: 4px;
   background: var(--wine);
   border-radius: 50%;
+}
+.language-switch {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.language-switch span {
+  opacity: 0.55;
+}
+.language-switch a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 40px;
+}
+.language-switch a[aria-current] {
+  color: var(--wine);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+  text-decoration-thickness: 1px;
 }
 .intro {
   display: grid;
@@ -356,6 +387,15 @@ nav {
   min-width: 172px;
   font-size: 12px;
 }
+.filter-index {
+  display: flex;
+  grid-column: 1/-1;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  min-width: 0;
+}
 .category-filters {
   border: 0;
   padding: 0;
@@ -363,7 +403,6 @@ nav {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  grid-column: 1/-1;
   min-width: 0;
 }
 .category-filters button {
@@ -381,6 +420,76 @@ nav {
 }
 .category-filters button:hover {
   border-color: var(--wine);
+}
+.chapter-filters:not([hidden]) {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 0 1 auto;
+  border: none;
+  margin: 0;
+  padding: 0;
+  gap: 14px;
+}
+.chapter-label {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.chapter-index {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  padding: 0 6px;
+  font-family: Georgia, serif;
+  font-variant-numeric: tabular-nums;
+}
+.chapter-index > span {
+  color: var(--muted);
+  font-size: 16px;
+  padding: 0 6px;
+}
+.chapter-index button {
+  position: relative;
+  min-width: 36px;
+  min-height: 38px;
+  padding: 0 4px;
+  color: var(--ink);
+  font: 600 15px/1 Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: none;
+  border: 0;
+}
+.chapter-index button:is(:hover, [aria-pressed='true']) {
+  color: var(--wine);
+}
+.chapter-index button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: 5px 4px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.card-location {
+  display: block;
+}
+.chapter-link {
+  display: inline-block;
+  font-family: var(--sans);
+  margin-left: 14px;
+  padding: 6px 0;
+  font-size: 14px;
+  color: var(--wine);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.chapter-link:hover {
+  color: var(--ink);
 }
 .results-bar {
   display: flex;
@@ -1001,7 +1110,13 @@ dialog::backdrop {
     flex: 1;
     font-size: 14px;
   }
+  .filter-index { gap: 12px; }
+  .chapter-filters:not([hidden]) { width: 100%; gap: 12px; }
+  .chapter-index { flex: 1; justify-content: space-evenly; padding: 0 2px; }
+  .chapter-index button { min-width: 34px; min-height: 40px; }
+  .chapter-index button[aria-pressed='true']::after { inset: 6px 3px; }
   .category-filters {
+    width: 100%;
     gap: 5px;
     margin-top: 4px;
   }
@@ -1535,11 +1650,33 @@ dialog::backdrop {
   grid-template-rows: auto;
   gap: 22px;
 }
-@media (max-width: 359px) {
+@media (max-width: 490px) {
   .site-header {
-    flex-wrap: wrap;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 6px;
+    padding-block: 6px;
   }
+  .brand {
+    grid-row: 1 / 3;
+    justify-self: start;
+  }
+  .language-switch {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  .language-switch a {
+    min-height: 38px;
+  }
+  .site-header nav {
+    justify-self: end;
+    margin-right: 7px;
+  }
+  .site-header nav a {
+    padding-block: 7px;
+  }
+}
+@media (max-width: 359px) {
   .specification-table th {
     font-size: 12px;
     padding-right: 8px;
@@ -1551,6 +1688,9 @@ dialog::backdrop {
   .intro h1 {
     font-size: 32px;
   }
+  .chapter-label { font-size: 11px; }
+  .chapter-index > span { padding: 0 3px; }
+  .chapter-index button { min-width: 32px; }
   .editorial-flower {
     width: 65px;
   }

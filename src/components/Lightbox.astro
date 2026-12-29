@@ -1,12 +1,17 @@
+---
+import { ui, type Language } from '../lib/i18n';
+interface Props { lang: Language }
+const { t } = ui(Astro.props.lang);
+---
 <dialog id="image-dialog" aria-labelledby="image-dialog-title">
   <div class="lightbox-toolbar">
-    <p id="image-dialog-title">画像プレビュー</p>
-    <button type="button" id="lightbox-size" aria-pressed="false">原寸で見る</button>
-    <button type="button" id="lightbox-close" aria-label="画像プレビューを閉じる">
-      閉じる <span aria-hidden="true">×</span>
+    <p id="image-dialog-title">{t('画像プレビュー','图片预览')}</p>
+    <button type="button" id="lightbox-size" aria-pressed="false" data-fit={t('画面に合わせる','适应屏幕')} data-original={t('原寸で見る','查看原图')}>{t('原寸で見る','查看原图')}</button>
+    <button type="button" id="lightbox-close" aria-label={t('画像プレビューを閉じる','关闭图片预览')}>
+      {t('閉じる','关闭')} <span aria-hidden="true">×</span>
     </button>
   </div>
-  <div class="lightbox-scroll" role="region" aria-label="拡大画像" tabindex="-1"><img id="lightbox-image" alt="" /></div>
+  <div class="lightbox-scroll" role="region" aria-label={t('拡大画像','放大图片')} tabindex="-1"><img id="lightbox-image" alt="" /></div>
 </dialog>
 <script>
   const dialog = document.querySelector<HTMLDialogElement>('#image-dialog')!;
@@ -20,7 +25,7 @@
   function setNativeSize(native: boolean) {
     img.classList.toggle('native-size', native);
     size.setAttribute('aria-pressed', String(native));
-    size.textContent = native ? '画面に合わせる' : '原寸で見る';
+    size.textContent = native ? size.dataset.fit! : size.dataset.original!;
     viewport.tabIndex = native ? 0 : -1;
     // Centre the label on zoom. Tall manga scans still open at the top.
     const product = native && trigger?.closest('.detail-photo');
@@ -33,7 +38,7 @@
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       trigger = link;
-      img.alt = link.dataset.caption ?? link.querySelector('img')?.alt ?? '画像';
+      img.alt = link.dataset.caption ?? link.querySelector('img')?.alt ?? '';
       title.textContent = img.alt;
       img.src = link.href;
       dialog.showModal();

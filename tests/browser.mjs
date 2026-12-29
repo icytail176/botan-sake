@@ -115,6 +115,185 @@ async function loadImages(page,selector){
 }
 const catalog=JSON.parse(await readFile('data/catalog.json','utf8'));
 const products=[...catalog.products].sort((a,b)=>{const x=catalog.appearances.find(p=>p.productId===a.id),y=catalog.appearances.find(p=>p.productId===b.id);return x.volume-y.volume || x.number-y.number;});
+const zh = JSON.parse(await readFile('data/zh-CN.json','utf8'));
+
+async function checkChinese(page, width) {
+  const root = home + 'zh/';
+  const jaLink = page.locator('.language-switch a[hreflang="ja"]');
+  const zhLink = page.locator('.language-switch a[hreflang="zh-Hans"]');
+  const fits = async () => assert(await page.evaluate(() =>
+    document.documentElement.scrollWidth <= innerWidth &&
+    [...document.querySelectorAll('.site-header, .specification-table, .product-reading')].every(el =>
+      el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth)
+  ), 'Chinese layout overflow ' + page.url() + ' at ' + width);
+  await zhLink.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForURL(root);
+  assert.equal(await page.locator('html').getAttribute('lang'), 'zh-Hans');
+  assert.match(await page.locator('.intro .eyebrow').innerText(), /牡丹的酒记/);
+  assert.match(await page.locator('.brand').innerText(), /ぼたんの酒手帖/);
+  assert.equal(await zhLink.getAttribute('aria-current'), 'page');
+  await fits();
+  await loadImages(page, '.sake-card img');
+  assert.deepEqual(await page.locator('.sake-card h3').allInnerTexts(), products.map(p => p.name));
+  await page.screenshot({path: `${screenshots}/zh-home-${width}.png`, fullPage:true});
+  await page.locator('.intro-link').click();
+  await page.getByRole('button', {name:'葡萄酒', exact:true}).click();
+  await page.locator('#search').fill('ナチュレ');
+  await page.locator('#volume').selectOption('1');
+  assert.equal(await page.locator('.sake-card:visible').count(), 1);
+  assert.match(await page.locator('#result-count').innerText(), /找到 1 款/);
+  const filters = new URL(page.url());
+  assert.equal(filters.hash, '#catalog');
+  await jaLink.click();
+  await page.waitForURL(home + filters.search + filters.hash);
+  assert.equal(await page.locator('#search').inputValue(), 'ナチュレ');
+  assert.equal(await page.locator('#volume').inputValue(), '1');
+  assert.equal(await page.locator('[data-filter][aria-pressed=true]').innerText(), 'ワイン');
+  await zhLink.click();
+  await page.waitForURL(filters.href);
+  await page.locator('.sake-card:visible a').click();
+  await page.waitForURL(root + 'sake/v01-004/');
+  await page.locator('.specification-citations a').first().click();
+  await page.waitForURL(/#reference-1$/);
+  await jaLink.click();
+  await page.waitForURL(home + 'sake/v01-004/#reference-1');
+  await zhLink.click();
+  await page.waitForURL(root + 'sake/v01-004/#reference-1');
+  await page.locator('.breadcrumb a').click();
+  await page.waitForURL(root + '#catalog');
+  await page.locator('#search').fill('nothing-found-here');
+  assert.match(await page.locator('#empty-state').innerText(), /没有找到/);
+  await page.locator('#reset-filters').click();
+  assert.equal(await page.locator('.sake-card:visible').count(), products.length);
+
+  for (const p of products) {
+    const path = 'sake/' + p.id + '/';
+    await page.goto(root + path);
+    await loadImages(page, 'img[src]');
+    await fits();
+    await checkName(page.locator('h1'), p.name);
+    assert.equal(await jaLink.getAttribute('href'), '/botan-sake/' + path);
+    const appearances = catalog.appearances.filter(a=>a.productId===p.id);
+    assert.deepEqual(await page.locator('.chapter-link').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
+      appearances.flatMap(a=>a.chapters.map(n=>`/botan-sake/zh/?volume=${a.volume}&chapter=${n}#catalog`)));
+    assert.equal(await page.locator('.appearance-volumes').innerText(),
+      '出自：' + [...new Set(appearances.map(a => a.volume))].map(v => `第${v}卷`).join('、'));
+    assert.deepEqual(await page.locator('.scene-gallery img').evaluateAll(list=>list.map(el=>el.getAttribute('src'))),
+      appearances.flatMap(a=>a.scenes.map(s=>'/botan-sake/'+s.path)));
+    if (p.url) assert.equal(await page.locator('.external-link').getAttribute('href'), p.url);
+    assert.deepEqual(await page.locator('.specification-sources a').evaluateAll(list=>list.map(el=>el.getAttribute('href'))),
+      p.specificationSources.map(s=>s.url));
+    const translation = zh.products[p.id];
+    if (!translation) {
+      assert.match(await page.locator('main').innerText(), /日文原文/);
+      continue;
+    }
+    const rows = Object.entries(p.specifications).filter(([,v])=>v);
+    await checkNotes(page, rows.map(([k,s])=>[k, {...s, note:s.note && zh.notes[s.note]}]));
+    for(const [key,spec] of rows) {
+      const row = page.locator('[data-specification="' + key + '"]');
+      assert.equal(await row.locator('th').textContent(), zh.labels[spec.label]);
+      assert.equal(await row.locator('.specification-value').textContent(), zh.values[spec.value] ?? spec.value);
+    }
+    const prose = [translation.description, ...translation.tastingNotes, ...translation.background].filter(Boolean);
+    const original = [p.description, ...p.tastingNotes, ...p.background].filter(Boolean);
+    const text = await page.locator('main').innerText();
+    for(const [i,entry] of prose.entries()) {
+      const el = page.locator('[data-sourced-text]').nth(i);
+      assert((await el.textContent()).startsWith(entry.text));
+      if (entry.note) assert(text.includes(entry.note));
+      if (entry.attribution) assert(text.includes(entry.attribution));
+      assert.deepEqual(await el.locator('a').evaluateAll(list=>list.map(a=>a.hash)),
+        original[i].sourceIds.map(id=>'#reference-'+(p.specificationSources.findIndex(s=>s.id===id)+1)));
+    }
+    for(const note of Object.values(translation.versionNotes)) assert(text.includes(note));
+    if(['v01-004','v01-006'].includes(p.id)) {
+      await page.screenshot({path: `${screenshots}/zh-${p.id}-${width}.png`,fullPage:true});
+    }
+  }
+
+  await page.goto(root + 'sake/v01-005/');
+  await page.getByRole('link',{name:/下一款/}).click();
+  await page.waitForURL(root + 'sake/v01-006/');
+  await page.locator('.scene-gallery a').first().click();
+  await page.getByRole('button',{name:'查看原图'}).click();
+  assert.equal(await page.locator('#lightbox-size').innerText(),'适应屏幕');
+  await page.keyboard.press('Escape');
+  await page.getByRole('link',{name:/上一款/}).click();
+  await page.waitForURL(root + 'sake/v01-005/');
+  await page.locator('.site-header nav a').click();
+  await page.waitForURL(root + 'about/');
+  await fits();
+  assert.equal(await page.locator('h1').innerText(),'关于本站');
+  await jaLink.click();
+  await page.waitForURL(home + 'about/');
+  await page.goto(home + '404.html');
+  await zhLink.click();
+  await page.waitForURL(root + '404/');
+  await fits();
+  await page.locator('.brand').click();
+  await page.waitForURL(root);
+}
+
+async function checkChapters(page, width) {
+  const root = home + 'zh/';
+  const chapter = n => page.locator(`[data-chapter="${n}"]`);
+  const names = () => page.locator('.sake-card:visible h3').allInnerTexts();
+  const expected = n => products.filter(p => catalog.appearances.some(a =>
+    a.productId === p.id && a.chapters.includes(n))).map(p => p.name);
+  const chapters = [...new Set(catalog.appearances.flatMap(a=>a.chapters))].sort((a,b)=>a-b);
+  assert.deepEqual(await page.locator('[data-chapter]').allTextContents(), chapters.map(String));
+  for (const n of chapters) {
+    await chapter(n).click();
+    assert.equal(await chapter(n).getAttribute('aria-pressed'), 'true');
+    assert.equal(new URL(page.url()).searchParams.get('chapter'), String(n));
+    assert.deepEqual(await names(), expected(n));
+  }
+  if (await chapter(6).getAttribute('aria-pressed') === 'true') await chapter(6).click();
+  await chapter(6).focus();
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await names(), expected(6));
+  assert(await page.locator('.chapter-index').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.locator('#catalog').evaluate(el => el.scrollIntoView({behavior:'instant'}));
+  await page.screenshot({ path: `${screenshots}/zh-chapter-6-${width}.png` });
+  await page.getByRole('button',{name:'烧酒',exact:true}).click();
+  await page.locator('#volume').selectOption('1');
+  await page.locator('#search').fill('孤独');
+  assert.deepEqual(await names(),['百年の孤独']);
+  await page.locator('.language-switch [hreflang=ja]').click();
+  await page.waitForURL(url=>url.pathname===target.pathname && url.searchParams.get('chapter')==='6');
+  assert.equal(await page.locator('#volume').inputValue(),'1');
+  assert.deepEqual(await names(),['百年の孤独']);
+  await page.reload();
+  assert.deepEqual(await names(),['百年の孤独']);
+  await page.locator('.sake-card:visible a').click();
+  await page.waitForURL(home+'sake/v01-006/');
+  await page.goBack();
+  assert.deepEqual(await names(),['百年の孤独']);
+  await chapter(6).click();
+  assert.equal(new URL(page.url()).searchParams.has('chapter'), false);
+  assert.equal(await page.locator('#search').inputValue(),'孤独');
+  await chapter(2).click();
+  assert(await page.locator('#empty-state').isVisible());
+  await page.locator('#reset-filters').click();
+  assert.equal(new URL(page.url()).search,'');
+  assert.equal(await page.locator('[data-chapter][aria-pressed=true]').count(),0);
+  assert.equal((await names()).length,products.length);
+  for (const [base, label] of [[home,'第6話'],[root,'第6话']]) {
+    await page.goto(base+'sake/v01-006/');
+    const link=page.locator('.chapter-link').first();
+    assert((await link.innerText()).startsWith(label));
+    await link.click();
+    await page.waitForURL(base+'?volume=1&chapter=6#catalog');
+    assert.deepEqual(await names(),expected(6));
+    assert.equal(await chapter(6).getAttribute('aria-pressed'),'true');
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  await page.goto(root+'?chapter=unknown#catalog');
+  assert.equal((await names()).length,products.length);
+}
+
 await mkdir(screenshots,{recursive:true});
 try {
  for(const width of [320,375,390,768,1440]) {
@@ -229,7 +408,9 @@ try {
    if(appearances.every(a=>a.status==='confirmed'))assert(!/照合未確認|識別未確定|銘柄は要確認|確認済み|不确定|同定が未確定/.test(await page.locator('main').innerText()),`Stale status ${product.id}`);
    if(!product.category)assert.equal(await page.locator('.detail-category').count(),0);
    const visibleText=await page.locator('main').innerText();
-   assert(!/\bv\d{2}-\d{3}\b|\b00[1-9]\b|\b010\b|資料番号|話数|ページは未登録|第\d+話|出典/.test(visibleText),`Internal/source metadata visible ${product.id}`);
+   assert(!/\bv\d{2}-\d{3}\b|\b00[1-9]\b|\b010\b|資料番号|話数|ページは未登録|\bChap\d+|页码|出典/.test(visibleText),`Internal/source metadata visible ${product.id}`);
+   assert.deepEqual(await page.locator('.chapter-link').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
+     appearances.flatMap(a=>a.chapters.map(n=>`/botan-sake/?volume=${a.volume}&chapter=${n}#catalog`)));
    assert.equal(await page.locator('.appearance-volumes').innerText(),`登場巻：${[...new Set(appearances.map(a=>a.volume))].map(v=>`第${v}巻`).join('、')}`);
    const modules={description:product.description?[product.description]:[],tastingNotes:product.tastingNotes,background:product.background};
    for(const [field,entries]of Object.entries(modules)){
@@ -278,7 +459,8 @@ try {
   await page.locator('.brand').click();await page.waitForURL(home);
   const sitemap=await context.request.get(`${home}sitemap.xml`);assert.equal(sitemap.status(),200);
   const locations=[...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
-  assert.deepEqual(locations,[canonicalHome,`${canonicalHome}about/`,...catalog.products.map(p=>`${canonicalHome}sake/${p.id}/`)]);
+  const paths=['','about/',...catalog.products.map(p=>`sake/${p.id}/`)];
+  assert.deepEqual(locations,['','zh/'].flatMap(prefix=>paths.map(path=>canonicalHome+prefix+path)));
   // A request for a missing route must serve the custom 404, not the homepage.
   const missing=await context.request.get(`${home}acceptance-missing-page/`);assert.equal(missing.status(),404);
   assert((await missing.text()).includes('このページは見つかりませんでした。'));
@@ -287,8 +469,10 @@ try {
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.locator('.brand').click();await page.waitForURL(home);await page.goto(`${home}404.html`);
   await page.getByRole('link',{name:'酒図鑑へもどる →',exact:true}).click();await page.waitForURL(home);
+  await checkChinese(page, width);
+  await checkChapters(page, width);
   assert.equal(errors.length,0,errors.join('\n'));assert.equal(failed.length,0,failed.join('\n'));
-  results.push({width,...info,search:true,category:true,volume:true,activeReset:true,editedPhotoMargins:true,productZoom:true,previewMetadata:true,emptyReset:true,historyRestore:true,lightboxClose:true,escape:true,focusRestored:true,naturalAspectRatio:true,longImageScrollable:scrollable.scroll>scrollable.client,detailRoutes:products.length,backdropClose:true,keyboardTrap:true,keyboardOpen:true,previousNext:true,matchingAllSourceImages:true,confirmedStateUI:true,hiddenInternalIDs:true,volumeOnly:true,sourcedSpecifications:true,groupedNames:true,sharedSpecificationNotes:true,noEmptySpecificationRows:true,responsiveTables:true,productLinks:true,canonical:true,sitemap:true,aboutFeedback:true,custom404:true,sourcedProse:true,noEmptyReadingModules:true,simplifiedHeader:true,brandReturnsHome:true,keyboardFocus:true,keyboardSelect:'native popup commit not verified: macOS automation limitation',selectStyles,errors,failed});
+  results.push({width,...info,chineseDetails:products.length,languageSwitch:true,localizedLinks:true,search:true,category:true,volume:true,activeReset:true,editedPhotoMargins:true,productZoom:true,previewMetadata:true,emptyReset:true,historyRestore:true,lightboxClose:true,escape:true,focusRestored:true,naturalAspectRatio:true,longImageScrollable:scrollable.scroll>scrollable.client,detailRoutes:products.length,backdropClose:true,keyboardTrap:true,keyboardOpen:true,previousNext:true,matchingAllSourceImages:true,confirmedStateUI:true,hiddenInternalIDs:true,chapterNavigation:true,sourcedSpecifications:true,groupedNames:true,sharedSpecificationNotes:true,noEmptySpecificationRows:true,responsiveTables:true,productLinks:true,canonical:true,sitemap:true,aboutFeedback:true,custom404:true,sourcedProse:true,noEmptyReadingModules:true,simplifiedHeader:true,brandReturnsHome:true,keyboardFocus:true,keyboardSelect:'native popup commit not verified: macOS automation limitation',selectStyles,errors,failed});
   console.log(`PASS ${width}px: ${info.columns} columns, no overflow, all interactions and 10 routes`);
   await context.close();
  }

@@ -8,15 +8,6 @@
 
 ## 需要检查的项目
 
-- **info / source-not-provided**：v01-001
-- **info / source-not-provided**：v01-002
-- **info / source-not-provided**：v01-003
-- **info / source-not-provided**：v01-004
-- **info / source-not-provided**：v01-005
-- **info / source-not-provided**：v01-006
-- **info / source-not-provided**：v01-007
-- **info / source-not-provided**：v01-008
-- **info / source-not-provided**：v01-009
-- **info / source-not-provided**：v01-010
+无。
 
 详细文件名、尺寸、哈希和对应编号见 import-report.json 与 data/imported.json。

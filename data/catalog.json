@@ -1125,6 +1125,9 @@
       "productId": "v01-001",
       "volume": 1,
       "number": 1,
+      "chapters": [
+        2
+      ],
       "status": "confirmed",
       "source": null,
       "notes": null,
@@ -1146,6 +1149,9 @@
       "productId": "v01-002",
       "volume": 1,
       "number": 2,
+      "chapters": [
+        3
+      ],
       "status": "confirmed",
       "source": null,
       "notes": null,
@@ -1167,6 +1173,9 @@
       "productId": "v01-003",
       "volume": 1,
       "number": 3,
+      "chapters": [
+        3
+      ],
       "status": "confirmed",
       "source": null,
       "notes": null,
@@ -1188,6 +1197,9 @@
       "productId": "v01-004",
       "volume": 1,
       "number": 4,
+      "chapters": [
+        4
+      ],
       "status": "confirmed",
       "source": null,
       "notes": null,
@@ -1209,6 +1221,9 @@
       "productId": "v01-005",
       "volume": 1,
       "number": 5,
+      "chapters": [
+        6
+      ],
       "status": "confirmed",
       "source": null,
       "notes": null,
@@ -1230,6 +1245,9 @@
       "productId": "v01-006",
       "volume": 1,
       "number": 6,
+      "chapters": [
+        6
+      ],
       "status": "confirmed",
       "source": null,
       "notes": null,
@@ -1251,6 +1269,9 @@
       "productId": "v01-007",
       "volume": 1,
       "number": 7,
+      "chapters": [
+        6
+      ],
       "status": "confirmed",
       "source": null,
       "notes": null,
@@ -1272,6 +1293,9 @@
       "productId": "v01-008",
       "volume": 1,
       "number": 8,
+      "chapters": [
+        6
+      ],
       "status": "confirmed",
       "source": null,
       "notes": null,
@@ -1293,6 +1317,9 @@
       "productId": "v01-009",
       "volume": 1,
       "number": 9,
+      "chapters": [
+        7
+      ],
       "status": "confirmed",
       "source": null,
       "notes": null,
@@ -1314,6 +1341,9 @@
       "productId": "v01-010",
       "volume": 1,
       "number": 10,
+      "chapters": [
+        8
+      ],
       "status": "confirmed",
       "source": null,
       "notes": null,

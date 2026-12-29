@@ -40,7 +40,7 @@ const productEdit = z.object({ name: z.string().min(1).optional(), url: url.null
 const appearanceEdit = z.object({ productId: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(), status: status.optional(), source: z.string().nullable().optional(), notes: z.string().nullable().optional() }).strict();
 export const manualSchema = z.object({ products: z.record(z.string(), productEdit), appearances: z.record(z.string(), appearanceEdit) }).strict();
 const assetSchema = z.object({ path: z.string(), source: z.string(), width: z.number().positive(), height: z.number().positive(), hash: z.string() });
-export const catalogSchema = z.object({ schemaVersion: z.literal(1), volumes: z.array(z.object({ number: z.number().int().positive(), directory: z.string(), label: z.string() })), products: z.array(z.object({ id: z.string(), name: z.string().min(1), category: z.enum(categories).nullable(), categorySource: z.string().nullable(), url: url.nullable(), notes: z.string().nullable(), images: z.array(assetSchema), thumbnail: assetSchema.nullable(), ...specificationFields, description: specificationFields.description.default(null), tastingNotes: specificationFields.tastingNotes.default([]), background: specificationFields.background.default([]), specifications: specificationFields.specifications.default({}), specificationSources: specificationFields.specificationSources.default([]), specificationGaps: specificationFields.specificationGaps.default({}) }).superRefine(checkSpecificationReferences)), appearances: z.array(z.object({ id: z.string(), productId: z.string(), volume: z.number().positive(), number: z.number().int().nonnegative(), status, source: z.string().nullable(), notes: z.string().nullable(), scenes: z.array(assetSchema), textSources: z.array(z.string()) })) });
+export const catalogSchema = z.object({ schemaVersion: z.literal(1), volumes: z.array(z.object({ number: z.number().int().positive(), directory: z.string(), label: z.string() })), products: z.array(z.object({ id: z.string(), name: z.string().min(1), category: z.enum(categories).nullable(), categorySource: z.string().nullable(), url: url.nullable(), notes: z.string().nullable(), images: z.array(assetSchema), thumbnail: assetSchema.nullable(), ...specificationFields, description: specificationFields.description.default(null), tastingNotes: specificationFields.tastingNotes.default([]), background: specificationFields.background.default([]), specifications: specificationFields.specifications.default({}), specificationSources: specificationFields.specificationSources.default([]), specificationGaps: specificationFields.specificationGaps.default({}) }).superRefine(checkSpecificationReferences)), appearances: z.array(z.object({ id: z.string(), productId: z.string(), volume: z.number().positive(), number: z.number().int().nonnegative(), chapters: z.array(z.number().int().positive()).default([]), status, source: z.string().nullable(), notes: z.string().nullable(), scenes: z.array(assetSchema), textSources: z.array(z.string()) })) });
 const strip = s => s.replace(/\[img[^\]]*\][\s\S]*?\[\/img\]/gi, '').replace(/\[\/?(?:size|center|b|i|color|url)[^\]]*\]/gi, '').trim();
 export function parseText(text, source, issues = []) {
   const records = new Map(); let current;
@@ -55,12 +55,23 @@ export function parseText(text, source, issues = []) {
       const md = head[2].match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)/);
       const uncertain = /不确定|不確定|未確定|要確認|推定|uncertain/i.test(head[2]);
       let name = link ? strip(link[2]) : md ? md[1] : head[2].replace(bareLink?.[1] ?? '\u0000', '').replace(/\s*(?:不确定|不確定|未確定|要確認|推定|uncertain)\s*$/i, '').trim();
-      current = { number, name, url: link?.[1] ?? md?.[2] ?? bareLink?.[1] ?? null, category: null, source: null, status: uncertain ? 'uncertain' : 'unreviewed', notes: uncertain ? '不确定（原始资料标记）' : null, textSources: [source] };
+      current = { number, name, chapters: [], url: link?.[1] ?? md?.[2] ?? bareLink?.[1] ?? null, category: null, source: null, status: uncertain ? 'uncertain' : 'unreviewed', notes: uncertain ? '不确定（原始资料标记）' : null, textSources: [source] };
       records.set(number, current); continue;
     }
     if (!current || !plain) continue;
     const bareUrl = raw.match(/^\s*\[url\](https?:\/\/[^]*?)\[\/url\]\s*$/i);
     if (bareUrl) { current.url = bareUrl[1]; continue; }
+    // Only dedicated Chap lines are public. Source citations and image numbers stay private.
+    const marker = plain.normalize('NFKC').match(/^chap(?:ter)?(?=\d|\s|:|$)\s*:?\s*(.*)$/i);
+    if (marker) {
+      const chapters = marker[1].split(/\s*[,、]\s*/);
+      if (!chapters.every(n => /^\d+$/.test(n) && Number.isSafeInteger(+n) && +n > 0)) {
+        issues.push({ severity: 'error', code: 'invalid-chapter', file: source, number: current.number, message: plain });
+      } else {
+        current.chapters = [...new Set([...current.chapters, ...chapters.map(Number)])].sort((a,b) => a-b);
+      }
+      continue;
+    }
     const field = plain.match(/^(名称|名前|name|商品URL|URL|リンク|分類|分类|category|出典|出处|source|識別|识别|status|備考|备注|notes)\s*[:：]\s*(.*)$/i);
     if (!field) { if (!/^\[|^https?:/.test(plain)) current.notes = [current.notes, plain].filter(Boolean).join('\n'); continue; }
     const [, key, value] = field;
@@ -150,7 +161,7 @@ export async function importArchive(root) {
       if (!products.length) issues.push({ severity: 'warning', code: 'missing-product-image', id });
       if (!scenes.length) issues.push({ severity: 'warning', code: 'missing-scene', id });
       try {
-        imported.push({ id, volume, number, name: record?.name ?? null, url: record?.url ?? null, category: record?.category ?? null, status: record?.status ?? 'unreviewed', source: record?.source ?? null, notes: record?.notes ?? null, textSources: record?.textSources ?? [], images: await Promise.all(products.map(i=>asset(i.file, 'original'))), thumbnail: products.length ? await asset(products[0].file, 'thumb') : null, scenes: await Promise.all(scenes.map(i=>asset(i.file, 'original'))) });
+        imported.push({ id, volume, number, chapters: record?.chapters ?? [], name: record?.name ?? null, url: record?.url ?? null, category: record?.category ?? null, status: record?.status ?? 'unreviewed', source: record?.source ?? null, notes: record?.notes ?? null, textSources: record?.textSources ?? [], images: await Promise.all(products.map(i=>asset(i.file, 'original'))), thumbnail: products.length ? await asset(products[0].file, 'thumb') : null, scenes: await Promise.all(scenes.map(i=>asset(i.file, 'original'))) });
       } catch (e) { issues.push({ severity: 'error', code: 'image-processing-failed', id, message: e.message }); }
     }
   }
@@ -162,10 +173,10 @@ export async function importArchive(root) {
       const p = productMap.get(productId); p.images = [...p.images, ...item.images.filter(a=>!p.images.some(b=>b.hash===a.hash))];
       p.thumbnail ??= item.thumbnail;
     }
-    const appearance = { id: item.id, productId, volume: item.volume, number: item.number, status: item.status, source: item.source, notes: item.notes, scenes: item.scenes, textSources: item.textSources, ...aEdit };
+    const appearance = { id: item.id, productId, volume: item.volume, number: item.number, chapters: item.chapters, status: item.status, source: item.source, notes: item.notes, scenes: item.scenes, textSources: item.textSources, ...aEdit };
     appearances.push(appearance);
     if (!productMap.get(productId).category) issues.push({ severity: 'warning', code: 'category-not-provided', id: item.id });
-    if (!appearance.source) issues.push({ severity: 'info', code: 'source-not-provided', id: item.id });
+    if (!appearance.source && !appearance.chapters.length) issues.push({ severity: 'info', code: 'source-not-provided', id: item.id });
     if (appearance.status !== 'confirmed') issues.push({ severity: appearance.status === 'uncertain' ? 'warning' : 'info', code: `identification-${appearance.status}`, id: item.id });
   }
   for (const key of Object.keys(manual.appearances)) if (!imported.some(i=>i.id===key)) issues.push({ severity: 'warning', code: 'orphan-manual-appearance', id: key });

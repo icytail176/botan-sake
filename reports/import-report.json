@@ -10,8 +10,8 @@
     {
       "file": "第1巻/info.txt",
       "kind": "text",
-      "bytes": 1088,
-      "sha256": "5baaeee4eb6c2b8a8c3ce5c5885883c9e0b69af7b55f8584723ae8b4080fd590"
+      "bytes": 1148,
+      "sha256": "aae2ef74d83eae4d758b31a06c71474476f409f4afa29b194178f8fc76cd7fe3"
     },
     {
       "file": "第1巻/products/1.webp",
@@ -174,56 +174,5 @@
       "sha256": "7441700081e82d0cd1c4a910e69d9eef37533e0c99d331cf2dfa8f9301d91352"
     }
   ],
-  "issues": [
-    {
-      "severity": "info",
-      "code": "source-not-provided",
-      "id": "v01-001"
-    },
-    {
-      "severity": "info",
-      "code": "source-not-provided",
-      "id": "v01-002"
-    },
-    {
-      "severity": "info",
-      "code": "source-not-provided",
-      "id": "v01-003"
-    },
-    {
-      "severity": "info",
-      "code": "source-not-provided",
-      "id": "v01-004"
-    },
-    {
-      "severity": "info",
-      "code": "source-not-provided",
-      "id": "v01-005"
-    },
-    {
-      "severity": "info",
-      "code": "source-not-provided",
-      "id": "v01-006"
-    },
-    {
-      "severity": "info",
-      "code": "source-not-provided",
-      "id": "v01-007"
-    },
-    {
-      "severity": "info",
-      "code": "source-not-provided",
-      "id": "v01-008"
-    },
-    {
-      "severity": "info",
-      "code": "source-not-provided",
-      "id": "v01-009"
-    },
-    {
-      "severity": "info",
-      "code": "source-not-provided",
-      "id": "v01-010"
-    }
-  ]
+  "issues": []
 }

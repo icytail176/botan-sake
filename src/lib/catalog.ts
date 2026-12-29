@@ -55,6 +55,7 @@ export interface Appearance {
   productId: string;
   volume: number;
   number: number;
+  chapters: number[];
   status: 'confirmed' | 'uncertain' | 'unreviewed';
   source: string | null;
   notes: string | null;

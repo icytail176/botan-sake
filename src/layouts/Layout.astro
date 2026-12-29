@@ -2,29 +2,84 @@
 import '../styles/global.css';
 import Mark from '../components/Mark.astro';
 import { withBase } from '../lib/catalog';
+import { ui, route, type Language } from '../lib/i18n';
 import config from '../../data/site.json';
-interface Props { title?: string; description?: string; active?: 'home' | 'catalog' | 'about'; image?: string; canonicalPath?: string; noindex?: boolean }
-const { title = 'ぼたんの酒手帖', description = '『上伊那ぼたん、酔へる姿は百合の花』に登場するお酒を、ひとつずつ記録する非公式の酒図鑑。', active = 'catalog', image, canonicalPath, noindex = false } = Astro.props;
-const canonical = new URL(canonicalPath ?? Astro.url.pathname, Astro.site);
+interface Props {
+  lang?: Language;
+  title?: string;
+  description?: string;
+  active?: 'home' | 'catalog' | 'about';
+  image?: string;
+  noindex?: boolean;
+}
+const { lang = 'ja', title = 'ぼたんの酒手帖', active = 'catalog', image, noindex = false } = Astro.props;
+const { t, link } = ui(lang);
+const description = Astro.props.description ?? t(
+  `『${config.workTitle}』に登場するお酒を、ひとつずつ記録する非公式の酒図鑑。`,
+  `《牡丹的酒记》收录了漫画《${config.workTitle}》里出现的酒。按卷或话数查找酒款，了解风味，对照原作画面。`,
+);
+const path = Astro.url.pathname.slice(link().length);
+const ja = noindex ? withBase('404.html') : route('ja', path);
+const zh = noindex ? route('zh', '404/') : route('zh', path);
+const canonical = new URL(t(ja, zh), Astro.site);
 ---
 <!doctype html>
-<html lang="ja">
+<html lang={t('ja', 'zh-Hans')}>
   <head>
     <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" /><meta name="theme-color" content="#f7f6f2" />
-    <title>{title === 'ぼたんの酒手帖' ? title : `${title} | ぼたんの酒手帖`}</title><meta name="description" content={description} />
-    {noindex && <meta name="robots" content="noindex" />}
+    <title>{title === 'ぼたんの酒手帖' ? title : `${title} | ぼたんの酒手帖`}</title>
+    <meta name="description" content={description} />
+    {noindex ? <meta name="robots" content="noindex" /> : <>
+      <link rel="alternate" hreflang="ja" href={new URL(ja, Astro.site)} />
+      <link rel="alternate" hreflang="zh-Hans" href={new URL(zh, Astro.site)} />
+      <link rel="alternate" hreflang="x-default" href={new URL(ja, Astro.site)} />
+    </>}
     <link rel="canonical" href={canonical} /><link rel="icon" type="image/svg+xml" href={withBase('favicon.svg')} />
-    <meta property="og:title" content={title} /><meta property="og:description" content={description} /><meta property="og:type" content="website" /><meta property="og:locale" content="ja_JP" /><meta property="og:url" content={canonical} />
+    <meta property="og:title" content={title} /><meta property="og:description" content={description} />
+    <meta property="og:type" content="website" /><meta property="og:locale" content={t('ja_JP', 'zh_CN')} />
+    <meta property="og:url" content={canonical} />
     {image && <meta property="og:image" content={new URL(image, Astro.site)} />}
   </head>
   <body>
-    <a class="skip-link" href="#main">本文へ移動</a>
+    <a class="skip-link" href="#main">{t('本文へ移動', '跳到正文')}</a>
     <header class="site-header wrap">
-      <a class="brand" href={withBase()} aria-label="ぼたんの酒手帖 ホーム"><span class="brand-mark"><Mark /></span><span>ぼたんの酒手帖<small>BOTAN’S SAKE NOTEBOOK</small></span></a>
-      <nav aria-label="メインナビゲーション"><a href={withBase('about/')} aria-current={active === 'about' ? 'page' : undefined}>この手帖について</a></nav>
+      <a class="brand" href={link()} aria-label={t('ぼたんの酒手帖 ホーム','ぼたんの酒手帖 首页')}>
+        <span class="brand-mark"><Mark /></span>
+        <span lang="ja">ぼたんの酒手帖<small>BOTAN’S SAKE NOTEBOOK</small></span>
+      </a>
+      <nav aria-label={t('メインナビゲーション','主导航')}>
+        <a href={link('about/')} aria-current={active === 'about' ? 'page' : undefined}>{t('この手帖について','关于本站')}</a>
+      </nav>
+      <div class="language-switch" role="group" aria-label={t('表示言語','界面语言')}>
+        <a lang="ja" hreflang="ja" href={ja} aria-current={lang === 'ja' ? 'page' : undefined}>日本語</a>
+        <span aria-hidden="true">/</span>
+        <a lang="zh-Hans" hreflang="zh-Hans" href={zh} aria-current={lang === 'zh' ? 'page' : undefined}>中文</a>
+      </div>
     </header>
     <main id="main"><slot /></main>
-    <footer class="site-footer wrap"><div><a class="footer-brand" href={withBase()}>ぼたんの酒手帖</a><p>物語に登場するお酒を、ひとつずつ。</p></div><div class="footer-note"><p>『上伊那ぼたん、酔へる姿は百合の花』非公式ファンサイト</p><p>作品・商品画像の権利は各権利者に帰属します。</p><a href={withBase('about/')}>出典・このサイトについて <span aria-hidden="true">↗</span></a>{config.contactEmail && <a href={`mailto:${config.contactEmail}`}>お問い合わせ</a>}</div><small class="footer-end">BOTAN’S SAKE NOTEBOOK <span>個人による資料アーカイブ</span></small></footer>
+    <footer class="site-footer wrap">
+      <div><a class="footer-brand" href={link()}>{t('ぼたんの酒手帖','牡丹的酒记')}</a><p>{t('物語に登場するお酒を、ひとつずつ。','从一枚酒标，翻回故事里的那一页。')}</p></div>
+      <div class="footer-note">
+        <p>{t(`『${config.workTitle}』非公式ファンサイト`, `《${config.workTitle}》非官方粉丝网站`)}</p>
+        <p>{t('作品・商品画像の権利は各権利者に帰属します。', '作品及商品图片的权利归各自权利人所有。')}</p>
+        <a href={link('about/')}>{t('出典・このサイトについて', '关于本站与资料来源')} <span aria-hidden="true">↗</span></a>
+        {config.contactEmail && <a href={`mailto:${config.contactEmail}`}>{t('お問い合わせ','联系我们')}</a>}
+      </div>
+      <small class="footer-end">BOTAN’S SAKE NOTEBOOK <span>{t('個人による資料アーカイブ','个人整理')}</span></small>
+    </footer>
+    <script>
+      // Preserve filter queries and deep links, including citation anchors.
+      const languages = document.querySelectorAll<HTMLAnchorElement>('.language-switch a');
+      function syncLanguages() {
+        for (const a of languages) {
+          a.setAttribute('href', a.pathname + location.search + location.hash);
+        }
+      }
+      syncLanguages();
+      for (const event of ['pageshow', 'hashchange', 'popstate', 'catalogchange']) {
+        window.addEventListener(event, syncLanguages);
+      }
+    </script>
   </body>
 </html>

@@ -1,0 +1,44 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { catalog } from '../../lib/catalog';
+import { ui } from '../../lib/i18n';
+import site from '../../../data/site.json';
+const { link, volume } = ui('zh');
+const allConfirmed = catalog.appearances.every(a => a.status === 'confirmed');
+---
+<Layout lang="zh" title="关于本站" active="about">
+  <article class="about wrap">
+    <a class="text-back" href={link()}>← 返回酒款图鉴</a>
+    <p class="eyebrow">ABOUT THIS NOTEBOOK</p>
+    <h1>关于本站</h1>
+    <p class="about-lead">还记得那一幕，<br />却想不起她们喝的是什么酒？</p>
+    <div class="about-body">
+      <section>
+        <h2>牡丹的酒记</h2>
+        <p>我把《<span lang="ja">{site.workTitle}</span>》里出现的酒整理成了这本小图鉴。记得酒名，可以直接搜。只记得某个场景，也可以按卷或话数翻找，对照漫画里的酒标和实物照片。</p>
+        <p>目前收录了{catalog.volumes.map(v => volume(v.number)).join('、')}中的 {catalog.products.length} 款酒，共 {catalog.appearances.length} 条登场记录。本站仅供查阅，不售酒，也不代购。</p>
+      </section>
+      <section>
+        <h2>这些酒是怎么认出来的？</h2>
+        <p>我会把漫画里的瓶身、酒标和找到的商品资料放在一起比对。包装和配方可能随年份、批次而变化，详情页会注明资料对应的版本。</p>
+        <p>{allConfirmed ? '目前收录的酒款都已逐一核对。' : '还没认准的酒款会在页面上注明。'}酒名保留原文。点击规格或介绍旁的数字，就能找到相应的资料来源。</p>
+      </section>
+      <section>
+        <h2>作品与图片版权</h2>
+        <p>作品《<span lang="ja">{site.workTitle}</span>》<br />作者 {site.author} ／ 出版社 {site.publisher}</p>
+        <p>本站由个人独立运营，与原作者、出版社、酒类生产商等各方均无官方关联。作品画面、文字、商品照片和商标等权利归各自权利人所有。原作画面仅作为核对酒款的辅助资料。</p>
+        <p>我会陆续补充漫画截图的版本、页码和商品照片的来源。详情页列出的商品链接供查阅酒款资料，照片可能另有出处。</p>
+      </section>
+      <section>
+        <h2>纠错与联系</h2>
+        {site.contactEmail ? <p>如果发现资料有误，或希望我更正、撤下相关内容，请发邮件至 <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>。</p>
+          : <p>如果发现资料有误，或希望我更正、撤下相关内容，请前往 <a href={site.feedbackUrl} target="_blank" rel="noopener noreferrer">GitHub Issues</a> 留言。留言内容会公开显示。</p>}
+      </section>
+      <section>
+        <h2>后续更新</h2>
+        <p>我会按漫画卷数陆续补充酒款。如果同一款酒在别的卷里再次出现，你可以在它的详情页看到每次登场的画面。</p>
+      </section>
+    </div>
+    <a class="intro-link" href={link('#catalog')}>浏览酒款图鉴 <span aria-hidden="true">→</span></a>
+  </article>
+</Layout>

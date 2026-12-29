@@ -1,12 +1,14 @@
 ---
+import type { Language } from '../lib/i18n';
 interface Props {
+  lang: Language;
   label: string;
   ids: string[];
   sources: ReadonlyMap<string, number>;
 }
-const { label, ids, sources } = Astro.props;
+const { lang, label, ids, sources } = Astro.props;
 const numbers = ids.map(id => sources.get(id)!);
 ---
 <span class="specification-citations">{numbers.map(n => (
-  <a href={`#reference-${n}`} aria-label={`${label}の資料 ${n}`}>[{n}]</a>
+  <a href={`#reference-${n}`} aria-label={lang === 'zh' ? `${label}的资料 ${n}` : `${label}の資料 ${n}`}>[{n}]</a>
 ))}</span>

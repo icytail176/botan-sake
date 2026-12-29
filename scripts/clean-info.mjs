@@ -14,6 +14,7 @@ export function cleanInfo(text, source, volume, manual) {
     const notes = (record.notes ?? '').split('\n').filter(line => !(confirmed && line === '不确定（原始资料标记）')).join('\n').trim();
     const lines = [`${String(record.number).padStart(3, '0')}. ${record.name}`];
     if (record.url) lines.push(`URL: ${record.url}`);
+    for (const chapter of record.chapters) lines.push(`Chap${chapter}`);
     if (record.category) lines.push(`分類: ${record.category}`);
     if (record.source) lines.push(`出典: ${record.source}`);
     if (!confirmed && record.status !== 'unreviewed') lines.push(`識別: ${record.status}`);

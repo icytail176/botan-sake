@@ -1,0 +1,11 @@
+---
+import DetailPage from '../../../components/DetailPage.astro';
+import { products } from '../../../lib/catalog';
+
+export function getStaticPaths() {
+  return products.map((product, index) => ({
+    params: { id: product.id }, props: { product, index },
+  }));
+}
+---
+<DetailPage lang="zh" {...Astro.props} />

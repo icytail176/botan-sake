@@ -1,0 +1,165 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Mark from '../components/Mark.astro';
+import SakeCard from '../components/SakeCard.astro';
+import { catalog, products } from '../lib/catalog';
+import { ui, type Language } from '../lib/i18n';
+import site from '../../data/site.json';
+interface Props { lang: Language }
+const { lang } = Astro.props;
+const { link, category, volume, chapter, t } = ui(lang);
+const searchLabel = t('お酒の名前で検索', '搜索酒名（原文）');
+const chapters = [...new Set(catalog.appearances.flatMap(a => a.chapters))].sort((a,b) => a-b);
+const chapterVolumes = (n: number) => [...new Set(catalog.appearances
+  .filter(a => a.chapters.includes(n)).map(a => a.volume))].join(',');
+const categories = [...new Set(products.map(p=>p.category ?? '未分類'))];
+---
+<Layout lang={lang}>
+  <section class="intro wrap" aria-labelledby="intro-title">
+    <div class="intro-copy">
+      <p class="eyebrow"><span></span> {t('物語と、お酒のあいだに。','牡丹的酒记')}</p>
+      <h1 id="intro-title">{t('あの一杯を、','记下故事里的')}<br />{t('この手帖に。','每一杯。')}</h1>
+      <p class="intro-description">{lang === 'ja' ? (
+        <>『{site.workTitle}』に登場する<br class="desktop-break" />お酒を集めた、小さな図鑑。<br />ページをめくるように、物語の一杯をたどって。</>
+      ) : (
+        <>翻开《<span lang="ja">{site.workTitle}</span>》，<br />找找她们喝过的酒。<br />循着熟悉的酒标，重温漫画里的那一幕。</>
+      )}</p>
+      <a class="intro-link" href="#catalog">{t('酒図鑑をひらく','浏览酒款图鉴')} <span aria-hidden="true">↓</span></a>
+    </div>
+    <div class="intro-aside" aria-hidden="true"><span class="notebook-line">A NOTEBOOK OF<br />DRINKS IN THE STORY</span><div class="editorial-flower"><Mark /></div><div class="intro-stats"><span><b>{String(products.length).padStart(2,'0')}</b>{t('収録銘柄','收录酒款')}</span><span><b>{String(catalog.volumes.length).padStart(2,'0')}</b>{t('収録巻数','漫画卷数')}</span></div></div>
+  </section>
+  <section id="catalog" class="catalog wrap" aria-labelledby="catalog-title">
+    <div class="section-heading"><div><p class="eyebrow">THE SAKE ARCHIVE</p><h2 id="catalog-title">{t('酒図鑑','酒款图鉴')}<span class="heading-count">{products.length} {t('銘柄','款')}</span></h2></div><p class="section-caption">{t('物語で出会ったお酒の記録。','按酒名、酒类或漫画话数查找。')}</p></div>
+    <form class="filters" role="search" id="filter-form" autocomplete="off">
+      <div class="search-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg><label class="sr-only" for="search">{searchLabel}</label><input id="search" type="search" placeholder={searchLabel} /></div>
+      <div class="volume-field"><label for="volume">{t('登場巻','漫画卷数')}</label><select id="volume"><option value="all">{t('すべての巻','不限卷数')}</option>{catalog.volumes.map(v=><option value={v.number}>{lang === 'ja' ? v.label : volume(v.number)}</option>)}</select></div>
+      <div class="filter-index">
+        <fieldset class="category-filters">
+          <legend class="sr-only">{t('酒類で絞り込み','按酒类筛选')}</legend>
+          <button type="button" data-filter="all" aria-pressed="true">{t('すべて','全部')}</button>
+          {categories.map(c=><button type="button" data-filter={c} aria-pressed="false">{category(c)}</button>)}
+        </fieldset>
+        {chapters.length > 0 && <fieldset class="chapter-filters" hidden>
+          <legend class="sr-only">{t('登場話で絞り込み','按漫画话数筛选')}</legend>
+          <span class="chapter-label" aria-hidden="true">{t('登場話','漫画话数')}</span>
+          <div class="chapter-index">
+            <span aria-hidden="true">#</span>
+            {chapters.map(n => <button type="button" data-chapter={n} data-volumes={chapterVolumes(n)}
+              aria-label={chapter(n)} title={chapter(n)} aria-pressed="false">{n}</button>)}
+          </div>
+        </fieldset>}
+      </div>
+    </form>
+    <div class="results-bar">
+      <p id="result-count" role="status" aria-live="polite">{t(`全 ${products.length} 銘柄を表示`, `共 ${products.length} 款酒`)}</p>
+      <button type="button" id="reset-filters" hidden>{t('絞り込みをリセット','清空筛选')}</button>
+      <p>{t('登場順','按登场顺序')} <span aria-hidden="true">↓</span></p>
+    </div>
+    <ul class="sake-grid">{products.map((product,index)=><SakeCard lang={lang} product={product} index={index} />)}</ul>
+    <div class="empty-state" id="empty-state" hidden><p>{t('該当するお酒が見つかりませんでした。','没有找到符合条件的酒款。')}</p><span>{t('名前や絞り込み条件を変えて、もう一度お試しください。','试试酒名中的几个字，或换个筛选条件。')}</span></div>
+    <noscript><p class="notice">{t('すべてのお酒を表示しています。検索・絞り込みには JavaScript が必要です。','当前显示全部酒款。搜索与筛选需要启用 JavaScript。')}</p></noscript>
+    <div class="archive-end"><span aria-hidden="true">✳</span><p>{t('この手帖は、少しずつ増えていきます。','更多酒款，陆续收录。')}</p><a href={link('about/')}>{t('この手帖について','关于本站')} <span aria-hidden="true">→</span></a></div>
+  </section>
+</Layout>
+<script>
+  const form = document.querySelector<HTMLFormElement>('#filter-form')!;
+  const search = document.querySelector<HTMLInputElement>('#search')!;
+  const volume = document.querySelector<HTMLSelectElement>('#volume')!;
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-filter]')];
+  const chapterField = document.querySelector<HTMLFieldSetElement>('.chapter-filters');
+  const chapters = [...document.querySelectorAll<HTMLButtonElement>('[data-chapter]')];
+  const normalize = (s: string) => s.normalize('NFKC').toLocaleLowerCase('ja').replace(/[\u30a1-\u30f6]/g, c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/\s+/g, '');
+  const cards = [...document.querySelectorAll<HTMLElement>('.sake-card')].map(element => ({
+    element,
+    name: normalize(element.dataset.name!),
+    category: element.dataset.category,
+    appearances: JSON.parse(element.dataset.appearances!) as {volume: number; chapters: number[]}[],
+  }));
+  const resultCount = document.querySelector('#result-count')!;
+  const empty = document.querySelector<HTMLElement>('#empty-state')!;
+  const reset = document.querySelector<HTMLButtonElement>('#reset-filters')!;
+  let category = 'all';
+  let chapter = '';
+
+  function apply(save = true) {
+    const query = normalize(search.value);
+    const selectedVolume = volume.value;
+    // Switching volumes must never pair a chapter with an unrelated appearance.
+    for (const button of chapters) {
+      button.hidden = selectedVolume !== 'all' && !button.dataset.volumes!.split(',').includes(selectedVolume);
+    }
+    if (chapterField) chapterField.hidden = !chapters.some(button => !button.hidden);
+    if (!chapters.some(button => !button.hidden && button.dataset.chapter === chapter)) chapter = '';
+    for (const button of chapters) {
+      button.setAttribute('aria-pressed', String(button.dataset.chapter === chapter));
+    }
+    let count = 0;
+    for (const card of cards) {
+      const matches = card.name.includes(query)
+        && (category === 'all' || card.category === category)
+        && card.appearances.some(a =>
+          (selectedVolume === 'all' || a.volume === Number(selectedVolume))
+          && (!chapter || a.chapters.includes(Number(chapter))));
+      card.element.hidden = !matches;
+      if (matches) count++;
+    }
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button.dataset.filter === category));
+    }
+    const all = count === cards.length;
+    const chinese = document.documentElement.lang === 'zh-Hans';
+    const prefix = chapter ? `第${chapter}${chinese ? '话' : '話'} · ` : '';
+    resultCount.textContent = prefix + (chinese
+      ? (all ? `共 ${count} 款酒` : `找到 ${count} 款，共 ${cards.length} 款`)
+      : (all ? `全 ${count} 銘柄を表示` : `${cards.length} 銘柄中 ${count} 銘柄を表示`));
+    empty.hidden = count !== 0;
+    reset.hidden = !chapter && !search.value && category === 'all' && selectedVolume === 'all';
+    if (!save) return;
+
+    const url = new URL(location.href);
+    for (const key of ['q', 'category', 'volume', 'chapter']) url.searchParams.delete(key);
+    if (search.value) url.searchParams.set('q', search.value);
+    if (category !== 'all') url.searchParams.set('category', category);
+    if (selectedVolume !== 'all') url.searchParams.set('volume', selectedVolume);
+    if (chapter) url.searchParams.set('chapter', chapter);
+    history.replaceState(history.state, '', url);
+    window.dispatchEvent(new Event('catalogchange'));
+  }
+
+  function restore() {
+    const params = new URLSearchParams(location.search);
+    search.value = params.get('q') ?? '';
+    const filter = params.get('category');
+    category = filter && buttons.some(b => b.dataset.filter === filter) ? filter : 'all';
+    chapter = params.get('chapter') ?? '';
+    volume.value = params.get('volume') ?? 'all';
+    if (volume.selectedIndex === -1) volume.value = 'all';
+    apply(false);
+  }
+
+  form.addEventListener('submit', event => event.preventDefault());
+  search.addEventListener('input', () => apply());
+  volume.addEventListener('change', () => apply());
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      category = button.dataset.filter!;
+      apply();
+    });
+  }
+  for (const button of chapters) {
+    button.addEventListener('click', () => {
+      chapter = chapter === button.dataset.chapter ? '' : button.dataset.chapter!;
+      apply();
+    });
+  }
+  reset.addEventListener('click', () => {
+    form.reset();
+    chapter = '';
+    category = 'all';
+    apply();
+    search.focus();
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) restore(); });
+  window.addEventListener('popstate', restore);
+  restore();
+</script>

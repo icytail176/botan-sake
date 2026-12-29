@@ -1,17 +1,20 @@
 ---
 import ProductName from './ProductName.astro';
-import { appearancesFor, withBase, statusLabel, type Product } from '../lib/catalog';
+import { appearancesFor, type Product } from '../lib/catalog';
 import { thumbnailURL } from '../lib/product-photo';
-interface Props { product: Product; index: number }
-const { product, index } = Astro.props;
+import { ui, type Language } from '../lib/i18n';
+interface Props { lang: Language; product: Product; index: number }
+const { product, index, lang } = Astro.props;
+const { t, link, status, volume, chapter, category } = ui(lang);
 const appearances = appearancesFor(product.id);
-const volumes = [...new Set(appearances.map(a => a.volume))];
+const occurrences = appearances.map(({ volume, chapters }) => ({ volume, chapters }));
+const locations = occurrences.map(a => [volume(a.volume), ...a.chapters.map(chapter)].join(' · '));
 const pending = appearances.find(a => a.status === 'uncertain') ?? appearances.find(a => a.status === 'unreviewed');
 ---
-<li class="sake-card" data-name={product.name} data-category={product.category ?? '未分類'} data-volumes={volumes.join(',')}>
-  <a href={withBase(`sake/${product.id}/`)} class="card-link">
-    <div class="product-square">{product.thumbnail ? <img src={await thumbnailURL(product.thumbnail)} alt={product.name} width="800" height="800" loading={index < 4 ? 'eager' : 'lazy'} decoding="async" /> : <span class="image-missing">商品画像は準備中です</span>}<span class="card-open" aria-hidden="true">↗</span>{pending && <span class="uncertain-tag">{statusLabel(pending.status)}</span>}</div>
-    <div class="card-meta"><span>{product.category ?? '未分類'}</span><span>{volumes.map(v => `第${v}巻`).join('、')}</span></div>
-    <h3><ProductName name={product.name} /></h3>
+<li class="sake-card" data-name={product.name} data-category={product.category ?? '未分類'} data-appearances={JSON.stringify(occurrences)}>
+  <a href={link(`sake/${product.id}/`)} class="card-link">
+    <div class="product-square">{product.thumbnail ? <img src={await thumbnailURL(product.thumbnail)} alt={product.name} width="800" height="800" loading={index < 4 ? 'eager' : 'lazy'} decoding="async" /> : <span class="image-missing">{t('商品画像は準備中です','商品图片待补充')}</span>}<span class="card-open" aria-hidden="true">↗</span>{pending && <span class="uncertain-tag">{status(pending.status)}</span>}</div>
+    <div class="card-meta"><span>{category(product.category ?? '未分類')}</span><span>{locations.map(location => <span class="card-location">{location}</span>)}</span></div>
+    <h3 lang="ja"><ProductName name={product.name} /></h3>
   </a>
 </li>
